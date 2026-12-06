@@ -2,7 +2,7 @@
 
 Full-stack distributed examination lifecycle platform covering application & idempotent fee payments, deterministic seat allocation, priority/bulk admit cards with signed QR verification, chunked OMR scan ingestion with quarantine & human review, exact Decimal scoring & shift normalization, gated simultaneous result publication, auditable post-publication revisions, deterministic merit list rebuilds, multi-channel SMS/WhatsApp reconciliation, and HMAC-signed department webhooks.
 
-> **Walkthrough Video:** _Add your Loom / Google Drive link here (`<= 3 min`, "Anyone with the link can view") before final submission._
+> **Walkthrough Video:** https://drive.google.com/file/d/1OXkiwnSH9SZWTi9Z6ZiD6mljLXIokgd7/view?usp=sharing
 
 ---
 
