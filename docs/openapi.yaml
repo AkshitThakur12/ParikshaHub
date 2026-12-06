@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub Exam Lifecycle API
+  version: 1.0.0
+  description: Public, Candidate, Operations, Read-Model, and Department APIs for ParikshaHub.
+servers:
+  - url: http://localhost:4001
+    description: Core API
+  - url: http://localhost:4002
+    description: Allocation Service
+  - url: http://localhost:4003
+    description: Exam Ops Service
+  - url: http://localhost:4004
+    description: Result Read Service
+  - url: http://localhost:4005
+    description: Notification Service
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user or demo role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                demo: { type: boolean }
+      responses:
+        '200':
+          description: JWT token and user claims
+  /payments/exam-fee:
+    post:
+      summary: Idempotently initiate/capture candidate exam fee
+      responses:
+        '200': { description: Payment transaction state }
+        '202': { description: Gateway timed out; pending reconciliation }
+  /payments/webhook:
+    post:
+      summary: Idempotent payment gateway webhook callback
+      responses:
+        '200': { description: Webhook processed without overwriting terminal states }
+  /allocations/run:
+    post:
+      summary: Run deterministic seat allocation for eligible paid/waived candidates
+      responses:
+        '200': { description: Allocation run summary }
+  /allocations/centre-cancel:
+    post:
+      summary: Cancel one centre and reallocate only its displaced candidates
+      responses:
+        '200': { description: Reallocation summary }
+  /admit-cards/bulk:
+    post:
+      summary: Enqueue bulk admit card PDF generation
+      responses:
+        '200': { description: Queued card count }
+  /verify/qr:
+    get:
+      summary: Verify signed admit card QR token against live card & allocation status
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: VALID or INVALID verification payload }
+  /read/results/{candidateId}:
+    get:
+      summary: Isolated read-model lookup for published candidate result
+      parameters:
+        - in: path
+          name: candidateId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Result payload or published=false before gate }
+  /scoring/run:
+    post:
+      summary: Start chunked crash-resilient scoring & shift normalization run
+      responses:
+        '202': { description: Scoring run queued }
+  /scoring/publish:
+    post:
+      summary: Publish results if gate conditions (time, 100% scored, 0 pending reviews) pass
+      responses:
+        '200': { description: Published revision and merit hash }
+        '409': { description: Publication gate blocked }
+  /scoring/merit/rebuild:
+    post:
+      summary: Wipe and deterministically rebuild merit list, verifying SHA-256 hash match
+      responses:
+        '200': { description: Rebuild verification result }
+

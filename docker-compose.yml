@@ -1,0 +1,248 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pariksha
+      POSTGRES_PASSWORD: pariksha_secret
+      POSTGRES_DB: parikshahub
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U pariksha -d parikshahub" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: pgsty/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "sh", "-c", "node packages/db/dist/migrate.js && node packages/db/dist/seed.js" ]
+    environment:
+      DATABASE_URL: postgresql://pariksha:pariksha_secret@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: parikshahub
+      SIMULATORS_URL: http://simulators:4006
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  core-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "services/core-api/dist/index.js" ]
+    ports:
+      - "4001:4001"
+    environment: &common-env
+      DATABASE_URL: postgresql://pariksha:pariksha_secret@postgres:5432/parikshahub
+      READ_DATABASE_URL: postgresql://pariksha:pariksha_secret@postgres:5432/parikshahub
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: parikshahub
+      CORE_API_URL: http://core-api:4001
+      ALLOCATION_SVC_URL: http://allocation-svc:4002
+      EXAM_OPS_SVC_URL: http://exam-ops-svc:4003
+      RESULT_READ_SVC_URL: http://result-read-svc:4004
+      NOTIFY_SVC_URL: http://notify-svc:4005
+      SIMULATORS_URL: http://simulators:4006
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  allocation-svc:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "services/allocation-svc/dist/index.js" ]
+    ports:
+      - "4002:4002"
+    environment: *common-env
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  exam-ops-svc:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "services/exam-ops-svc/dist/index.js" ]
+    ports:
+      - "4003:4003"
+    environment: *common-env
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  result-read-svc:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "services/result-read-svc/dist/index.js" ]
+    ports:
+      - "4004:4004"
+    environment: *common-env
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  notify-svc:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "services/notify-svc/dist/index.js" ]
+    ports:
+      - "4005:4005"
+    environment: *common-env
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  simulators:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "services/simulators/dist/index.js" ]
+    ports:
+      - "4006:4006"
+    environment: *common-env
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  outbox-relay:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: outbox-relay
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  admit-card-bulk-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: admit-card-bulk
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  admit-card-priority-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: admit-card-priority
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  scan-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: scan
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  scoring-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: scoring
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  notify-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: notify
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  reconcile-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    command: [ "node", "workers/runner/dist/index.js" ]
+    environment:
+      <<: *common-env
+      WORKER_MODE: reconcile
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      - core-api
+      - result-read-svc
+
+volumes:
+  pgdata:
+  miniodata:
+

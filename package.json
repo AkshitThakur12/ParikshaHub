@@ -1,0 +1,32 @@
+{
+  "name": "parikshahub",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "workers/*",
+    "frontend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc --noEmit -p tsconfig.base.json",
+    "migrate": "npm --workspace=@parikshahub/db run migrate",
+    "seed": "npm --workspace=@parikshahub/db run seed",
+    "test:unit": "vitest run tests/unit",
+    "test:property": "vitest run tests/property",
+    "test:integration": "vitest run tests/integration",
+    "test": "vitest run",
+    "scenarios": "tsx tests/scenarios/run-scenarios.ts",
+    "loadtest": "tsx tests/load/result-lookup-load.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "autocannon": "^8.0.0",
+    "fast-check": "^3.22.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.6"
+  }
+}
+

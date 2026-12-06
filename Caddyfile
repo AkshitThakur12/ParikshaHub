@@ -1,0 +1,4 @@
+{$PARIKSHA_DOMAIN::80} {
+  reverse_proxy frontend:3000
+}
+

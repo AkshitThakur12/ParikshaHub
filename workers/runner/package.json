@@ -1,0 +1,21 @@
+{
+  "name": "@parikshahub/workers",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@parikshahub/shared": "*",
+    "bullmq": "^5.30.0",
+    "pdfkit": "^0.15.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "^0.13.5",
+    "@types/qrcode": "^1.5.5"
+  }
+}
+
